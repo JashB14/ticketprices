@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Algeria vs Austria · Ticket Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0d0d0f;
+    --surface: #17171a;
+    --card: #1e1e22;
+    --card-hover: #242428;
+    --border: rgba(255,255,255,0.07);
+    --border-strong: rgba(255,255,255,0.13);
+    --text: #f0f0f2;
+    --muted: #888;
+    --dim: #555;
+    --accent: #00d4aa;
+    --accent-dim: rgba(0,212,170,0.12);
+    --accent-border: rgba(0,212,170,0.35);
+    --warn: #f5a623;
+    --danger: #ff5f57;
+    --green: #3ecf8e;
+    --green-dim: rgba(62,207,142,0.1);
+    --radius: 10px;
+    --font: 'SF Pro Display', 'Inter', -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; }
+
+  /* ── header ── */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .match-info h1 { font-size: 17px; font-weight: 600; letter-spacing: -0.3px; }
+  .match-info p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .header-right { display: flex; align-items: center; gap: 12px; }
+  .countdown { font-size: 13px; font-weight: 600; color: var(--warn); background: rgba(245,166,35,0.1); border: 1px solid rgba(245,166,35,0.25); border-radius: 6px; padding: 5px 12px; }
+  .refresh-btn {
+    font-size: 13px; background: var(--card); border: 1px solid var(--border-strong);
+    color: var(--text); border-radius: 7px; padding: 6px 14px; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .refresh-btn:hover { background: var(--card-hover); }
+  .refresh-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); display: inline-block; margin-right: 5px; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  /* ── main layout ── */
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 20px; }
+
+  /* ── stat bar ── */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .stat {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+  .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px; }
+  .stat-val { font-size: 26px; font-weight: 700; letter-spacing: -1px; }
+  .stat-val.green { color: var(--green); }
+  .stat-val.warn { color: var(--warn); }
+  .stat-sub { font-size: 11px; color: var(--dim); margin-top: 3px; }
+
+  /* ── chart ── */
+  .chart-wrap {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    margin-bottom: 24px;
+  }
+  .chart-wrap h2 { font-size: 13px; font-weight: 500; color: var(--muted); margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .chart-wrap canvas { max-height: 120px; }
+
+  /* ── ticket cards ── */
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .section-header h2 { font-size: 13px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .updated { font-size: 12px; color: var(--dim); }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    transition: border-color 0.15s, background 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+  .card:hover { background: var(--card-hover); border-color: var(--border-strong); }
+  .card.cheapest { border-color: var(--accent-border); background: linear-gradient(135deg, var(--card) 0%, rgba(0,212,170,0.04) 100%); }
+  .card.error { opacity: 0.5; }
+
+  .cheapest-badge {
+    position: absolute;
+    top: 0; right: 0;
+    background: var(--accent);
+    color: #000;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 0 var(--radius) 0 6px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+  }
+
+  .card-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; }
+  .site-name { font-size: 16px; font-weight: 600; }
+  .site-type { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .site-logo { font-size: 22px; }
+
+  .price-block { margin-bottom: 14px; }
+  .from-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .price { font-size: 32px; font-weight: 700; letter-spacing: -1.5px; color: var(--text); }
+  .price.unavailable { font-size: 15px; color: var(--dim); font-weight: 400; letter-spacing: 0; }
+  .price-note { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+  .divider { height: 1px; background: var(--border); margin: 12px 0; }
+
+  .meta-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .meta-row .dot { font-size: 6px; }
+
+  .buy-btn {
+    display: block;
+    text-align: center;
+    background: transparent;
+    border: 1px solid var(--border-strong);
+    color: var(--text);
+    border-radius: 7px;
+    padding: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.15s;
+    margin-top: auto;
+  }
+  .buy-btn:hover { background: var(--accent-dim); border-color: var(--accent-border); color: var(--accent); }
+  .card.cheapest .buy-btn { border-color: var(--accent-border); color: var(--accent); }
+  .card.cheapest .buy-btn:hover { background: var(--accent); color: #000; }
+
+  /* ── spinner ── */
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--border-strong); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: -3px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── loading skeletons ── */
+  .skeleton { background: linear-gradient(90deg, var(--card) 25%, var(--card-hover) 50%, var(--card) 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; border-radius: 4px; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+  .skel-price { height: 38px; width: 120px; margin-bottom: 8px; }
+  .skel-btn { height: 38px; width: 100%; margin-top: 12px; border-radius: 7px; }
+
+  /* ── no data ── */
+  .no-data { text-align: center; color: var(--dim); font-size: 14px; padding: 40px 0; }
+
+  footer { text-align: center; font-size: 12px; color: var(--dim); padding: 32px 0 24px; border-top: 1px solid var(--border); margin-top: 32px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="match-info">
+    <h1>🇩🇿 Algeria vs Austria 🇦🇹 — World Cup 2026 Group J</h1>
+    <p>GEHA Field at Arrowhead Stadium · Kansas City, MO · Saturday Jun 27 · 9:00 PM CT</p>
+  </div>
+  <div class="header-right">
+    <div class="countdown" id="countdown">Loading...</div>
+    <button class="refresh-btn" id="refresh-btn" onclick="manualRefresh()">
+      <span class="status-dot"></span>Live
+    </button>
+  </div>
+</header>
+
+<main>
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-label">Cheapest right now</div>
+      <div class="stat-val green" id="stat-low">—</div>
+      <div class="stat-sub" id="stat-low-site">checking...</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Average listed price</div>
+      <div class="stat-val warn" id="stat-avg">—</div>
+      <div class="stat-sub" id="stat-count">across sites</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Sites tracked</div>
+      <div class="stat-val" id="stat-sites">8</div>
+      <div class="stat-sub">refreshes every 2 min</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Kickoff in</div>
+      <div class="stat-val warn" id="stat-countdown">—</div>
+      <div class="stat-sub">buy before prices spike</div>
+    </div>
+  </div>
+
+  <div class="chart-wrap" id="chart-section" style="display:none">
+    <h2>Lowest price over time (this session)</h2>
+    <canvas id="price-chart"></canvas>
+  </div>
+
+  <div class="section-header">
+    <h2>All ticket sources</h2>
+    <span class="updated" id="updated-label">—</span>
+  </div>
+
+  <div class="cards" id="cards">
+    <!-- skeleton placeholders -->
+    <div class="card" id="skel-1"><div class="skeleton skel-price"></div><div class="skeleton skel-btn"></div></div>
+    <div class="card" id="skel-2"><div class="skeleton skel-price"></div><div class="skeleton skel-btn"></div></div>
+    <div class="card" id="skel-3"><div class="skeleton skel-price"></div><div class="skeleton skel-btn"></div></div>
+    <div class="card" id="skel-4"><div class="skeleton skel-price"></div><div class="skeleton skel-btn"></div></div>
+  </div>
+</main>
+
+<footer>
+  Prices pulled live from each site · Refresh every 2 min · Always verify before buying · For 1 ticket (general admission)
+</footer>
+
+<script>
+const KICKOFF = new Date("2026-06-27T21:00:00-05:00");
+let chart = null;
+let lastData = null;
+
+// ── countdown clock ──────────────────────────────────────────────────────
+function updateCountdown() {
+  const now = new Date();
+  const diff = KICKOFF - now;
+  if (diff <= 0) {
+    document.getElementById("countdown").textContent = "KICKOFF!";
+    document.getElementById("stat-countdown").textContent = "NOW";
+    return;
+  }
+  const h = Math.floor(diff / 3600000);
+  const m = Math.floor((diff % 3600000) / 60000);
+  const s = Math.floor((diff % 60000) / 1000);
+  const str = h > 0 ? `${h}h ${m}m` : `${m}m ${s}s`;
+  document.getElementById("countdown").textContent = `Kickoff in ${str}`;
+  document.getElementById("stat-countdown").textContent = str;
+}
+setInterval(updateCountdown, 1000);
+updateCountdown();
+
+// ── chart ────────────────────────────────────────────────────────────────
+function initChart(labels, data) {
+  const ctx = document.getElementById("price-chart").getContext("2d");
+  if (chart) chart.destroy();
+  chart = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [{
+        label: "Cheapest price ($)",
+        data,
+        borderColor: "#00d4aa",
+        backgroundColor: "rgba(0,212,170,0.08)",
+        borderWidth: 2,
+        pointRadius: 3,
+        pointBackgroundColor: "#00d4aa",
+        tension: 0.3,
+        fill: true,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: "#555", font: { size: 10 } }, grid: { color: "rgba(255,255,255,0.04)" } },
+        y: {
+          ticks: { color: "#555", font: { size: 10 }, callback: v => "$" + v.toLocaleString() },
+          grid: { color: "rgba(255,255,255,0.04)" },
+          beginAtZero: false,
+        }
+      }
+    }
+  });
+}
+
+function updateChart(history) {
+  if (!history || history.length < 2) return;
+  document.getElementById("chart-section").style.display = "block";
+  const labels = history.map(h => {
+    const d = new Date(h.ts);
+    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  });
+  const data = history.map(h => h.cheapest);
+  initChart(labels, data);
+}
+
+// ── render cards ─────────────────────────────────────────────────────────
+function renderCards(results) {
+  const priced = results.filter(r => r.price);
+  const minPrice = priced.length ? Math.min(...priced.map(r => r.price)) : null;
+  const avgPrice = priced.length ? Math.round(priced.reduce((s, r) => s + r.price, 0) / priced.length) : null;
+
+  // stats
+  if (minPrice) {
+    const cheapSite = priced.find(r => r.price === minPrice);
+    document.getElementById("stat-low").textContent = "$" + minPrice.toLocaleString();
+    document.getElementById("stat-low-site").textContent = "on " + cheapSite.name;
+  }
+  if (avgPrice) {
+    document.getElementById("stat-avg").textContent = "$" + avgPrice.toLocaleString();
+    document.getElementById("stat-count").textContent = `across ${priced.length} sites`;
+  }
+  document.getElementById("stat-sites").textContent = results.length;
+
+  const container = document.getElementById("cards");
+  container.innerHTML = results.map(site => {
+    const isCheapest = site.price && site.price === minPrice;
+    const priceHTML = site.price
+      ? `<div class="price">$${site.price.toLocaleString()}</div>`
+      : `<div class="price unavailable">Check site →</div>`;
+    const noteHTML = site.display && site.display !== ("$" + (site.price||"").toLocaleString())
+      ? `<div class="price-note">${site.display}</div>`
+      : site.price ? `<div class="price-note">${site.fee_note}</div>` : "";
+
+    return `
+      <div class="card${isCheapest ? " cheapest" : ""}${site.error ? " error" : ""}">
+        ${isCheapest ? '<div class="cheapest-badge">Cheapest</div>' : ""}
+        <div class="card-top">
+          <div>
+            <div class="site-name">${site.name}</div>
+            <div class="site-type">${site.type}</div>
+          </div>
+          <div class="site-logo">${site.logo}</div>
+        </div>
+        <div class="price-block">
+          <div class="from-label">From</div>
+          ${priceHTML}
+          ${noteHTML}
+        </div>
+        <div class="divider"></div>
+        <div class="meta-row">✓ ${site.guarantee}</div>
+        <a class="buy-btn" href="${site.url}" target="_blank" rel="noopener">
+          View tickets on ${site.name} ↗
+        </a>
+      </div>
+    `;
+  }).join("");
+}
+
+// ── fetch & update ────────────────────────────────────────────────────────
+async function fetchPrices() {
+  try {
+    const res = await fetch("/api/prices");
+    const data = await res.json();
+    lastData = data;
+
+    if (data.last_updated) {
+      const d = new Date(data.last_updated);
+      document.getElementById("updated-label").textContent =
+        "Updated " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+
+    if (data.results && data.results.length) {
+      renderCards(data.results);
+    }
+
+    if (data.history) {
+      updateChart(data.history);
+    }
+
+    const btn = document.getElementById("refresh-btn");
+    btn.disabled = data.refreshing;
+    btn.innerHTML = data.refreshing
+      ? '<span class="spinner"></span>Checking...'
+      : '<span class="status-dot"></span>Live';
+
+  } catch (e) {
+    console.error("Fetch error", e);
+  }
+}
+
+async function manualRefresh() {
+  document.getElementById("refresh-btn").disabled = true;
+  document.getElementById("refresh-btn").innerHTML = '<span class="spinner"></span>Checking...';
+  await fetch("/api/refresh", { method: "POST" });
+  setTimeout(fetchPrices, 2000);
+}
+
+// poll every 15s for UI freshness; server scrapes every 2 min
+fetchPrices();
+setInterval(fetchPrices, 15000);
+</script>
+</body>
+</html>
